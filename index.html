@@ -49,15 +49,21 @@ footer{font-size:11px;line-height:1.3;color:#6f675c}
 [hidden]{display:none!important}
 @media (min-width:700px){#rooms{flex-wrap:wrap}}
 @media (max-width:600px){h1{display:none}#floors{flex:1}#floors button{flex:1}}
-/* celular deitado: imagem a esquerda, controles numa coluna */
+/* celular deitado: imagem a esquerda; na coluna, o pavimento (chave de dois lados) e a lista de comodos */
 @media (orientation:landscape) and (max-height:500px){
-main{display:grid;grid-template-columns:minmax(0,1fr) 180px;grid-template-rows:auto minmax(0,1fr) auto}
-header{grid-column:2;grid-row:1}
-h1{display:none}
-#floors{flex:1;flex-direction:column}
-#stage{grid-column:1;grid-row:1/4}
-#rooms{grid-column:2;grid-row:2;flex-direction:column;flex-wrap:nowrap;overflow-y:auto}
-footer{grid-column:2;grid-row:3;font-size:10px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 184px;grid-template-rows:auto minmax(0,1fr) auto;column-gap:12px;row-gap:6px}
+h1,.long{display:none}
+header{grid-column:2;grid-row:1;flex-direction:column;align-items:stretch;gap:4px}
+header::before,#rooms::before{content:"Pavimento";font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6f675c}
+#floors{gap:3px;padding:3px;background:#e0d5c3;border-radius:13px}
+#floors button{flex:1;padding:0;border:0;border-radius:10px;background:none;font-size:14px;text-transform:capitalize}
+#floors button[aria-pressed=true]{background:#22201d}
+#stage{grid-column:1;grid-row:1/3}
+footer{grid-column:1;grid-row:3;font-size:10px}
+#rooms{grid-column:2;grid-row:2/4;flex-direction:column;flex-wrap:nowrap;gap:0;overflow-y:auto;border-top:1px solid #cfc3af;margin-top:2px}
+#rooms::before{content:"Cômodos";flex:none;position:sticky;top:0;background:#efe8dd;padding:8px 0 4px}
+#rooms button{text-align:left;border:0;border-bottom:1px solid #ddd2c0;border-radius:0;background:none;line-height:1.2;padding:5px 10px}
+#rooms button[aria-pressed=true]{background:#22201d;border-radius:10px}
 }
 </style></head><body>
 <p id="loading">Carregando a maquete…</p>
@@ -217,8 +223,7 @@ function select(i) {
   $("card").hidden = !c;
   $("whole").hidden = !c && atHome;
   if (!c) return;
-  const chip = $("rooms").children[room], strip = $("rooms");
-  strip.scrollTo({left: chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2, top: chip.offsetTop - strip.offsetTop - strip.clientHeight / 2, behavior: "smooth"});
+  showChip();
   $("card").replaceChildren();
   const text = make("div", "", $("card"));
   make("b", c.nome, text);
@@ -226,6 +231,12 @@ function select(i) {
   const i0 = room;
   if (level().vistas[0].comodos[room].perto) make("button", "Ver de perto", $("card"), () => openNear(i0));
   focusRoom(c, true);
+}
+
+// leva o comodo selecionado para o meio da faixa (em pe) ou da lista (deitado)
+function showChip() {
+  const chip = $("rooms").children[room], strip = $("rooms");
+  strip.scrollTo({left: chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2, top: chip.offsetTop - (strip.clientHeight - chip.offsetHeight) / 2, behavior: "smooth"});
 }
 
 function focusRoom(c, smooth) {
@@ -320,7 +331,14 @@ stage.addEventListener("wheel", e => {
   if (e.deltaY > 0 && room < 0 && cam.s <= home(shot()).s * 1.05) goHome(false);
 }, {passive: false});
 
-D.pisos.forEach((F, i) => make("button", F.titulo, $("floors"), () => showFloor(i)));
+D.pisos.forEach((F, i) => {
+  const b = make("button", F.titulo, $("floors"), () => showFloor(i));
+  if (F.titulo.startsWith("Pavimento ")) {  // deitado, a chave mostra so "Superior"
+    b.textContent = "";
+    make("span", "Pavimento ", b).className = "long";
+    b.append(F.titulo.slice(10));
+  }
+});
 [[-1, "Girar para a esquerda"], [1, "Girar para a direita"]].forEach(([step, label]) => arrow($("turn"), step, label, () => turn(step)));
 arrow($("bar"), -1, "Cômodo anterior", () => nextNear(-1));
 make("p", "", $("bar"));
@@ -355,6 +373,7 @@ new ResizeObserver(() => {
   if (tall() !== upright) {  // o celular deitou ou levantou
     upright = tall();
     if (!chosen && bestView() !== view) look(bestView());
+    if (room >= 0) showChip();
   }
   if (atHome) goHome(false);
   else if (room >= 0) focusRoom(shot().comodos[room], false);  // ao virar o celular, o comodo continua no centro
